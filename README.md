@@ -101,14 +101,18 @@ The repository contains test modules in both `tests/` and `CampusFlow-Ticket-Cre
 - `CampusFlow-Ticket-Creator/test_duplicates.py` covers duplicate-detection behaviour.
 - `CampusFlow-Ticket-Creator/test_reports.py` covers report functionality.
 
-Run the offline tests from the application directory:
+Run the offline test suite from the repository root:
 
 ```bash
-cd CampusFlow-Ticket-Creator
-python -m pytest -q test_intelligence.py test_duplicates.py test_reports.py
+python -m pip install pytest -r CampusFlow-Ticket-Creator/requirements.txt
+PYTHONPATH=CampusFlow-Ticket-Creator python -m pytest -q \
+  tests/test_ai.py \
+  CampusFlow-Ticket-Creator/test_intelligence.py \
+  CampusFlow-Ticket-Creator/test_duplicates.py \
+  CampusFlow-Ticket-Creator/test_reports.py
 ```
 
-The API-backed smoke test is intentionally excluded from that command. Run it only after configuring a valid provider key and confirming that the selected model is available.
+The AI provider tests mock network calls, so the unit-test suite does not require API credentials or make paid provider requests. GitHub Actions runs the same offline test suite on pushes and pull requests.
 
 No benchmark score or measured accuracy is published here because the repository does not currently include a labelled evaluation dataset or a reproducible benchmark run. The duplicate score is a heuristic and should not be presented as model accuracy.
 
