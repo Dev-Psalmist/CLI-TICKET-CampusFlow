@@ -1,126 +1,74 @@
 import json
-from types import SimpleNamespace
 
 import ai_assistant
 
 
 def test_ticket_intelligence_returns_valid_classification(monkeypatch):
-    expected_result = {
+    expected = {
         "category": "Network",
         "priority": "High",
-        "department": "ICT",
-        "reason": "The library Wi-Fi connection is unavailable."
+        "department": "ICT Department",
+        "reason": "The library Wi-Fi is unavailable.",
+        "recommended_action": "Refer the network outage to ICT.",
     }
-
-    fake_response = SimpleNamespace(
-        output_text=json.dumps(expected_result)
-    )
-
-    fake_client = SimpleNamespace(
-        interactions=SimpleNamespace(
-            create=lambda **kwargs: fake_response
-        )
-    )
-
     monkeypatch.setattr(
         ai_assistant,
-        "get_gemini_client",
-        lambda: fake_client
+        "generate_response",
+        lambda *args, **kwargs: json.dumps(expected),
     )
 
     result = ai_assistant.get_ticket_intelligence(
         "The library Wi-Fi is not working."
     )
 
-    assert result == expected_result
+    assert result == expected
 
 
-def test_ticket_intelligence_returns_none_without_client(monkeypatch):
-    monkeypatch.setattr(
-        ai_assistant,
-        "get_gemini_client",
-        lambda: None
-    )
+def test_ticket_intelligence_returns_none_for_empty_description():
+    assert ai_assistant.get_ticket_intelligence("   ") is None
 
-    result = ai_assistant.get_ticket_intelligence(
+
+def test_ticket_intelligence_returns_none_when_provider_fails(monkeypatch):
+    def fail(*args, **kwargs):
+        raise RuntimeError("provider unavailable")
+
+    monkeypatch.setattr(ai_assistant, "generate_response", fail)
+
+    assert ai_assistant.get_ticket_intelligence(
         "The library Wi-Fi is not working."
-    )
-
-    assert result is None
+    ) is None
 
 
 def test_ticket_intelligence_handles_invalid_json(monkeypatch):
-    fake_response = SimpleNamespace(
-        output_text="This is not valid JSON"
-    )
-
-    fake_client = SimpleNamespace(
-        interactions=SimpleNamespace(
-            create=lambda **kwargs: fake_response
-        )
-    )
-
     monkeypatch.setattr(
         ai_assistant,
-        "get_gemini_client",
-        lambda: fake_client
+        "generate_response",
+        lambda *args, **kwargs: "not valid JSON",
     )
 
-    result = ai_assistant.get_ticket_intelligence(
+    assert ai_assistant.get_ticket_intelligence(
         "The library Wi-Fi is not working."
-    )
-
-    assert result is None
+    ) is None
 
 
-def test_ticket_intelligence_rejects_missing_fields(monkeypatch):
-    incomplete_result = {
-        "category": "Network",
-        "priority": "High"
+def test_ticket_intelligence_applies_safe_category_and_priority_defaults(monkeypatch):
+    response = {
+        "category": "Unrecognised category",
+        "priority": "Urgent-ish",
+        "department": "ICT",
+        "reason": "Reason supplied.",
+        "recommended_action": "Action supplied.",
     }
-
-    fake_response = SimpleNamespace(
-        output_text=json.dumps(incomplete_result)
-    )
-
-    fake_client = SimpleNamespace(
-        interactions=SimpleNamespace(
-            create=lambda **kwargs: fake_response
-        )
-    )
-
     monkeypatch.setattr(
         ai_assistant,
-        "get_gemini_client",
-        lambda: fake_client
+        "generate_response",
+        lambda *args, **kwargs: json.dumps(response),
     )
 
     result = ai_assistant.get_ticket_intelligence(
         "The library Wi-Fi is not working."
     )
 
-    assert result is None
-
-
-def test_ticket_intelligence_handles_empty_response(monkeypatch):
-    fake_response = SimpleNamespace(
-        output_text=""
-    )
-
-    fake_client = SimpleNamespace(
-        interactions=SimpleNamespace(
-            create=lambda **kwargs: fake_response
-        )
-    )
-
-    monkeypatch.setattr(
-        ai_assistant,
-        "get_gemini_client",
-        lambda: fake_client
-    )
-
-    result = ai_assistant.get_ticket_intelligence(
-        "The library Wi-Fi is not working."
-    )
-
-    assert result is None
+    assert result["category"] == "Other"
+    assert result["priority"] == "Medium"
+    assert result["department"] == "ICT"
